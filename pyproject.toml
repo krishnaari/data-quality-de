@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "data-quality-de"
+version = "0.1.0"
+description = "Data Quality Agent: reads source-to-target mapping documents, builds a validation model and reconciles pipeline loads."
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "MIT"}
+authors = [{name = "Krishna Ari"}]
+dependencies = [
+  "langchain>=1.0",
+  "langchain-core>=1.0",
+  "langchain-aws>=1.0",
+  "openpyxl>=3.1",
+  "pyyaml>=6.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[project.scripts]
+dqde = "dqde.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

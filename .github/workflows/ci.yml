@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test-and-eval:
+    runs-on: ubuntu-latest
+    env:
+      DQDE_LLM_BACKEND: offline     # deterministic planner; no cloud credentials needed in CI
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install
+        run: pip install -e ".[dev]"
+      - name: Unit tests
+        run: pytest -q
+      - name: Evaluation gate (planted defects found, no false alarms)
+        run: python -m dqde.evals.run
+      - name: End-to-end demo (defective load, agent explains)
+        run: |
+          dqde init
+          dqde agent "Validate all pipelines and explain any failures"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reconciliation-report
+          path: |
+            reports/reconciliation_report.md
+            reports/validation_checks.sql
+            reports/eval_report.json

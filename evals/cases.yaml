@@ -1,0 +1,52 @@
+# Golden cases for the Data Quality Agent. The synthetic pipelines plant four defects, so the right
+# answer is known. `python -m dqde.evals.run` scores them and fails CI below the gate.
+
+gate:
+  min_score: 1.0          # every case must pass: a missed defect or a false alarm blocks the build
+
+defects:                  # recall: each planted defect is detected, classified and explained
+  - id: late-arriving-invoices
+    table: fact_invoice
+    partition: "2026-11-14"
+    expect_status: INCOMPLETE
+    expect_root_cause: "Late-arriving rows"
+    expect_finding: "created_at after"
+  - id: tax-mapped-from-discount
+    table: fact_invoice
+    partitions: ["2026-11-12", "2026-11-13", "2026-11-15", "2026-11-16"]
+    expect_status: INACCURATE
+    expect_root_cause: "tax_amount is populated from discount_cents"
+    expect_finding: "region_code = 'S'"
+  - id: segment-lookup-null
+    table: dim_customer
+    partition: ALL
+    expect_status: INACCURATE
+    expect_root_cause: "no entry for SMB-PLUS"
+  - id: payment-batch-loaded-twice
+    table: fact_payment
+    partition: "2026-11-15"
+    expect_status: DUPLICATED
+    expect_root_cause: "loaded twice"
+    expect_finding: "payment_fact_load-20261115-02"
+
+precision:                # no false alarms
+  - id: clean-partitions-complete
+    expect_complete:
+      - {table: fact_invoice, partitions: ["2026-11-10", "2026-11-11"]}
+      - {table: fact_payment, partitions: ["2026-11-10", "2026-11-11", "2026-11-12", "2026-11-13", "2026-11-14", "2026-11-16"]}
+  - id: email-standardization-not-flagged      # LOWER(TRIM(email)) is a documented, correct transformation
+    expect_pass_check: dim_customer.COUNT_DISTINCT.email
+  - id: test-records-filtered-not-flagged      # source TEST rows are excluded by the documented filter
+    expect_pass_check: fact_invoice.ROW_COUNT
+    partition: "2026-11-10"
+  - id: clean-load-passes-everything
+    clean_run: true
+
+document:                 # problems in the mapping document are caught before any check is built
+  - id: broken-document
+    path: evals/fixtures/broken_mapping.md
+    expect_issues:
+      - "no target key"
+      - "source filter does not compile"
+      - "payment_channel"
+      - "does not compile on the source"
